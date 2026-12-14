@@ -21,20 +21,21 @@ function detect(url) {
   let u;
   try { u = new URL(url); } catch { return { src: 'other' }; }
   const host = u.hostname.replace(/^(www|m|music)\./, '');
-  if (host === 'youtu.be' || host.endsWith('youtube.com')) {
+  const on = site => host === site || host.endsWith('.' + site); // not "evilyoutube.com"
+  if (host === 'youtu.be' || on('youtube.com')) {
     let id = host === 'youtu.be' ? u.pathname.slice(1) : u.searchParams.get('v');
     if (!id) { const m = u.pathname.match(/\/(embed|live|shorts|v)\/([\w-]{6,})/); id = m && m[2]; }
     id = (id || '').split('/')[0];
     const t = parseInt(u.searchParams.get('t') || u.searchParams.get('start') || '0', 10) || 0;
-    return id ? { src: 'youtube', id, embed: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0${t ? '&start=' + t : ''}`, h: 'aspect' } : { src: 'other' };
+    return /^[\w-]{6,}$/.test(id) ? { src: 'youtube', id, embed: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0${t ? '&start=' + t : ''}`, h: 'aspect' } : { src: 'other' };
   }
-  if (host.endsWith('soundcloud.com')) {
+  if (on('soundcloud.com')) {
     // SoundCloud's terms don't allow its player on a site that collects sets unless SoundCloud has agreed in writing
     if (!window.DJ_CONFIG?.soundcloudPlayer) return { src: 'soundcloud' };
     const clean = 'https://soundcloud.com' + u.pathname;
     return { src: 'soundcloud', embed: `https://w.soundcloud.com/player/?url=${encodeURIComponent(clean)}&auto_play=true&color=%23ff7a1a&visual=false&show_comments=false`, h: 166 };
   }
-  if (host.endsWith('mixcloud.com')) {
+  if (on('mixcloud.com')) {
     let p = u.pathname; if (!p.endsWith('/')) p += '/';
     return { src: 'mixcloud', embed: `https://player-widget.mixcloud.com/widget/iframe/?hide_cover=1&autoplay=1&feed=${encodeURIComponent('https://www.mixcloud.com' + p)}`, h: 120 };
   }
@@ -231,7 +232,8 @@ function render() {
   const sets = SETS_CACHE = allSets();
   const q = norm($('#q').value);
   const djs = djIndex(sets);
-  const hash = decodeURIComponent(location.hash.slice(1));
+  let hash = location.hash.slice(1);
+  try { hash = decodeURIComponent(hash); } catch {} // a garbled link still shows the site
   const b2bAll = sets.filter(s => s.b2b);
 
   const groups = new Map();

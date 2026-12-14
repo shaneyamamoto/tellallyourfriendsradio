@@ -84,7 +84,7 @@ let onScreen = false, waiting = false; // YouTube's rules: a player may only sta
 const eye = new IntersectionObserver(es => { onScreen = es.at(-1).isIntersecting; }, { threshold: 0.51, rootMargin: '-110px 0px 0px 0px' }); // 110px: the header
 
 const now = () => Date.now() + offset;
-const expected = () => st ? Math.max(0, st.pos + (st.playing ? (now() - st.t) / 1000 : 0)) : 0;
+const expected = () => st ? num(st.pos + (st.playing ? (now() - st.t) / 1000 : 0)) : 0;
 
 // Messages come from other people's browsers: keep only known fields, and only sets that embed.
 function cleanSet(s) {
@@ -193,10 +193,14 @@ function claim(me) {
 }
 
 function fromGuest(c, m) {
-  if (!m || typeof m !== 'object') return;
-  const info = conns.get(c) || {};
+  if (!m || typeof m !== 'object' || c.dropped) return;
+  const info = conns.get(c) || { since: 0 };
   info.seen = Date.now();
   conns.set(c, info);
+  // Spam: in any 5 seconds, changes after the 6th are ignored, and after 40 messages the sender is disconnected
+  if (info.seen - info.since > 5000) { info.since = info.seen; info.msgs = info.acts = 0; }
+  if (++info.msgs > 40) { c.dropped = true; conns.delete(c); c.close(); countPeople(); return; }
+  if (m.k !== 'ping' && ++info.acts > 6) return;
   if (m.k === 'ping') {
     if (info.joined !== !!m.joined) { info.joined = !!m.joined; countPeople(); }
     c.send({ k: 'pong', c: m.c, h: Date.now(), n: people });
