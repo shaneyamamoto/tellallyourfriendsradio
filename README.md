@@ -119,7 +119,7 @@ Every push publishes the site, and so does the daily scan. The key is still read
 
 ### Your own domain
 
-1. In **Settings > Pages > Custom domain**, enter `tellallyourfriendsradio.com`. Do this before step 2, so nobody else can claim the domain on GitHub.
+1. In **Settings > Pages > Custom domain**, enter `tayfradio.com`. Do this before step 2, so nobody else can claim the domain on GitHub.
 2. Where you bought the domain, add four `A` records for `@`: `185.199.108.153`, `185.199.109.153`, `185.199.110.153` and `185.199.111.153`. Add a `CNAME` record for `www` pointing to `USERNAME.github.io`.
 3. When GitHub shows the domain as working (up to a day), tick **Enforce HTTPS**.
-4. In Google Cloud, add `https://tellallyourfriendsradio.com/*` and `https://www.tellallyourfriendsradio.com/*` to the key's allowed websites.
+4. In Google Cloud, add `https://tayfradio.com/*` and `https://www.tayfradio.com/*` to the key's allowed websites.
