@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Security: the page may only load from and send to these addresses. A new player or service has to be added here. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.youtube.com https://w.soundcloud.com https://widget.mixcloud.com https://cdn.jsdelivr.net/npm/peerjs@1.5.4/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://api.mixcloud.com https://www.googleapis.com https://0.peerjs.com wss://0.peerjs.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://w.soundcloud.com https://player-widget.mixcloud.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Tell All Your Friends Radio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#">Tell All Your Friends Radio</a>
+  <input id="q" type="search" placeholder="Search DJs, sets, places" aria-label="Search">
+  <button id="addBtn" type="button">Add a set</button>
+  <nav id="letters" aria-label="DJs A to Z"></nav>
+</header>
+
+<div class="wrap">
+  <section id="room" aria-label="Listening room" hidden></section>
+  <main id="main"></main>
+</div>
+
+<dialog id="addDlg">
+  <form id="addForm" method="dialog">
+    <h2>Add a set</h2>
+    <label>Link <input id="fUrl" type="url" required placeholder="YouTube, SoundCloud or Mixcloud URL"></label>
+    <p id="fSrc" class="hint"></p>
+    <label>Title <input id="fTitle" required></label>
+    <label>DJs <input id="fDjs" required placeholder="One name, or several separated by commas for a b2b"></label>
+    <div class="row">
+      <label>Date <input id="fDate" type="date"></label>
+      <label>Where <input id="fWhere"></label>
+    </div>
+    <p class="hint">Saved in this browser. Use “Copy library” to paste everything into sets.js.</p>
+    <div class="row end">
+      <button type="button" id="fCancel" class="ghost">Cancel</button>
+      <button type="submit">Save set</button>
+    </div>
+  </form>
+</dialog>
+
+<footer class="foot">
+  <span id="stats"></span>
+  <span>By using this site you agree to the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms of Service</a> and this site’s <a href="privacy.html">privacy policy</a>.</span>
+  <button id="copyBtn" type="button" class="ghost">Copy library</button>
+</footer>
+
+<script src="sets.js"></script>
+<script src="found.js"></script>
+<script src="popular.js"></script>
+<script src="config.js"></script>
+<script src="web.js"></script>
+<script src="volume.js"></script>
+<script src="app.js"></script>
+<script src="room.js"></script>
+</body>
+</html>

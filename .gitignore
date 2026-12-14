@@ -1,0 +1,5 @@
+# The YouTube key stays on this computer. On GitHub it's the YOUTUBE_KEY secret.
+config.js
+scan.log
+*.tmp
+.claude/

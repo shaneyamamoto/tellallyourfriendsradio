@@ -1,0 +1,19 @@
+{
+  "addNewDjs": true,
+  "newDjMaxAgeDays": 30,
+  "artistUploads": true,
+  "youtube": [],
+  "soundcloud": [],
+  "off": {
+  "youtube": [
+    { "name": "Boiler Room", "id": "UCGBpxWJr9FNOcFYA5GkKrMg", "style": "boilerroom" },
+    { "name": "The Lot Radio", "id": "UCJOtExbMu0RqIdiE4nMUPxQ", "style": "lotradio" },
+    { "name": "Cercle", "id": "UCPKT_csvP72boVX0XrMtagQ", "style": "cercle" }
+  ],
+  "soundcloud": [
+    { "name": "Boiler Room", "id": "752705", "style": "boilerroom" }
+  ]
+  },
+  "mixcloud": ["FACTMixArchive"],
+  "ignore": []
+}

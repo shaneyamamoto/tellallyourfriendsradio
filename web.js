@@ -1,0 +1,179 @@
+// Looks for an artist's sets on the web, from the visitor's browser, when the archive has none, and adds them to it.
+// Mixcloud's search is open to any site. YouTube's needs a key (see config.js).
+// SoundCloud has no open search, so it gets a link instead.
+{
+const cache = new Map(); // search -> promise of { sets, failed }
+const done = new Map(); // search -> { ids, failed } once its sets have been added
+let timer, current = '';
+
+const norm = s => ' ' + s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim() + ' ';
+
+async function getJson(url) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
+  if (!r.ok) {
+    const e = (await r.json().catch(() => ({}))).error || {};
+    throw Object.assign(new Error('HTTP ' + r.status), { reason: [...(e.details || []), ...(e.errors || [])].map(x => x.reason).filter(Boolean).join(' ') });
+  }
+  return r.json();
+}
+
+// What to tell people when YouTube refuses a search
+function youtubeProblem({ reason = '' }) {
+  if (/API_KEY_INVALID|keyInvalid/.test(reason)) return 'YouTube wasn’t searched: the key in config.js isn’t valid.';
+  if (/quota|RATE_LIMIT/i.test(reason)) return 'YouTube wasn’t searched: today’s free searches are used up. They reset at midnight Pacific time.';
+  if (/SERVICE_DISABLED|accessNotConfigured/.test(reason)) return 'YouTube wasn’t searched: turn on “YouTube Data API v3” for the key’s project in Google Cloud.';
+  if (/REFERRER|API_KEY_SERVICE_BLOCKED|ipRefererBlocked/i.test(reason)) return 'YouTube wasn’t searched: the key’s restrictions in Google Cloud don’t allow this site.';
+  return 'YouTube couldn’t be searched just now.';
+}
+const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname); // setup notes are for the site's owner, not visitors
+
+// ---------- who is playing, read from the set's title ----------
+// The uploader is never used as the artist. Returns { djs, about }: about is true when the artist is the one
+// searched for, false when the title names someone else (a guest on a mix series, or a channel was searched).
+// Returns null when the title doesn't say who is playing.
+const SHOW = /\b(mix(es|tape)?|podcast|radio|show|episode|ep|vol(ume)?|session(s)?|series|residency|festival|boiler ?room|cercle|lot ?radio|h[oö]r|nts|rinse|fact|mixmag|dj ?mag|essential|solid steel|resident advisor|live ?stream|stream|records|recordings|presents|takeover|showcase|part|set|stage|club|tour)\b/i;
+const DATE = /\b(19|20)\d\d\b|\d+[./-]\d+|\b\d{1,2}(st|nd|rd|th)\b/;
+const same = (a, b) => norm(a) === norm(b);
+const bare = s => norm(s).replace(/ /g, '');
+
+function names(part) {
+  return part
+    .replace(/\s*[([].*?[)\]]/g, '')
+    .replace(/^\s*(ft|feat)\.?\s+/i, '')
+    .replace(/\s+(w\/|with|feat\.?|ft\.?|live|dj set|in the mix|mix|boiler room|for cercle|essential mix)(\s.*)?$/i, '')
+    .split(/\s+(?:b2b|vs\.?|&|and)\s+|\s*,\s*(?:&\s*|and\s+)?/i)
+    .map(s => s.trim()).filter(Boolean);
+}
+function readTitle(title, q, uploader) {
+  const text = title.replace(/\s*[([].*?[)\]]/g, ' ').replace(/\s+/g, ' ').trim() || title;
+  const parts = text.split(/\s+[-–—|_]+\s+|\s+for\s+(?=cercle)|\s+\/{1,2}\s+|\s*@\s*|:\s+|\s+at\s+/i).map(s => s.trim()).filter(Boolean);
+  // A channel or show was searched, not an artist
+  const channel = SHOW.test(q) || /\b(audio|label|recs|music|collective|soundsystem)\b/i.test(q);
+  if (!channel) {
+    // "Ben UFO - Hessle Audio": a label was searched, and the title leads with a DJ the archive knows
+    const isDJ = window.DJApp?.isDJ, lead = names(parts[0] || '');
+    if (isDJ && !isDJ(q) && !/essential|guest/i.test(text) && lead.length && lead.length <= 5 && lead.every(isDJ)
+      && parts.slice(1).some(part => norm(part).startsWith(norm(q)))) return { djs: lead, about: false };
+    // "Four Tet b2b Ben UFO", "Floating Points & Four Tet", "Bicep"
+    for (const part of parts) { const n = names(part); if (n.length <= 5 && n.some(x => same(x, q))) return { djs: n, about: true }; } // longer is a tracklist
+    // "WARM by Ben UFO and Jackmaster"
+    const by = text.match(/\bby\s+(.+)$/i);
+    if (by) { const n = names(by[1]); if (n.length <= 5 && n.some(x => same(x, q))) return { djs: n, about: true }; }
+    // "Bicep Boiler Room x AVA Festival DJ Set"
+    const starts = parts.find(part => norm(part).startsWith(norm(q)) && !/\bpresents?\b/i.test(part));
+    // "Carl Cox" isn't a set by "Carl": whatever follows the name has to be about the show
+    if (starts && new RegExp('^\\W*' + SHOW.source, 'i').test(starts.slice(q.length))) return { djs: [starts.slice(0, q.length)], about: true };
+  }
+  // Someone else: the first part that isn't the show, the channel, a date or the words searched for
+  const who = parts.find(part => {
+    const plain = part.replace(/\s*[([].*?[)\]]/g, '');
+    return /\p{L}/u.test(plain) && plain.length <= 60 && !SHOW.test(plain) && !DATE.test(plain) && !/\s#?\d+$/.test(plain)
+      && !norm(plain).includes(norm(q)) && !bare(uploader).includes(bare(plain));
+  });
+  const n = who ? names(who) : [];
+  return n.length && n.length <= 5 ? { djs: n, about: false } : null;
+}
+// When some sets are by the artist searched for, only those count. Otherwise it was a show or a label, and all do.
+const keep = list => list.some(x => x.who.about) ? list.filter(x => x.who.about) : list;
+
+async function mixcloud(q) {
+  const d = await getJson(`https://api.mixcloud.com/search/?type=cloudcast&limit=60&q=${encodeURIComponent(q)}`);
+  return keep(d.data
+    .filter(r => r.audio_length >= 1200 && norm(r.name).includes(norm(q)))
+    .map(r => ({ r, who: readTitle(r.name, q, r.user.name) }))
+    .filter(x => x.who))
+    // NTS shows don't play on other sites, so they go last
+    .sort((a, b) => (a.r.user.username === 'NTSRadio') - (b.r.user.username === 'NTSRadio') || b.r.play_count - a.r.play_count)
+    .slice(0, 12)
+    .map(({ r, who }) => ({
+      title: r.name, djs: who.djs, url: 'https://www.mixcloud.com' + r.key, date: r.created_time.slice(0, 10),
+      notes: `${Math.round(r.audio_length / 60)} min, uploaded by ${r.user.name}`,
+      ...(r.user.username === 'NTSRadio' && { embed: false })
+    }));
+}
+
+async function youtube(q, key) {
+  const d = await getJson('https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({
+    part: 'snippet', type: 'video', videoEmbeddable: 'true', videoDuration: 'long', maxResults: 15, q: q + ' dj set', key
+  }));
+  const plain = s => new DOMParser().parseFromString(s, 'text/html').body.textContent; // titles arrive HTML-escaped
+  const info = d.items.length ? await lookUp(d.items.map(i => i.id.videoId), key) : new Map(); // leaves out videos made for kids
+  return keep(d.items
+    .filter(i => info.has(i.id.videoId))
+    .map(i => ({ id: i.id.videoId, title: plain(i.snippet.title), by: plain(i.snippet.channelTitle), date: i.snippet.publishedAt.slice(0, 10) }))
+    .filter(v => norm(v.title + ' ' + v.by).includes(norm(q)) && !/full album|official (music )?video|aftermovie|reaction/i.test(v.title))
+    .map(v => ({ v, who: readTitle(v.title, q, v.by) }))
+    .filter(x => x.who))
+    .map(({ v, who }) => ({ title: v.title, djs: who.djs, url: 'https://www.youtube.com/watch?v=' + v.id, date: v.date, notes: 'Uploaded by ' + v.by, via: 'youtube', got: Date.now() }));
+}
+// Current details of YouTube videos, by id. Videos that were deleted, made private or made for kids are left out.
+async function lookUp(ids, key = window.DJ_CONFIG?.youtubeKey?.trim()) {
+  if (!key) throw new Error('No YouTube key');
+  const found = new Map();
+  for (let i = 0; i < ids.length; i += 50) {
+    const d = await getJson('https://www.googleapis.com/youtube/v3/videos?' + new URLSearchParams({ part: 'snippet,status', id: ids.slice(i, i + 50).join(), key }));
+    for (const v of d.items) if (v.status.embeddable && !v.status.madeForKids) {
+      found.set(v.id, { title: v.snippet.title, date: v.snippet.publishedAt.slice(0, 10), notes: 'Uploaded by ' + v.snippet.channelTitle });
+    }
+  }
+  return found;
+}
+function find(q) {
+  const k = norm(q);
+  if (!cache.has(k)) {
+    const key = window.DJ_CONFIG?.youtubeKey?.trim();
+    const jobs = [['Mixcloud', mixcloud(q)], ...(key ? [['YouTube', youtube(q, key)]] : [])];
+    cache.set(k, Promise.allSettled(jobs.map(j => j[1])).then(res => {
+      const failed = jobs.flatMap(([name], i) => res[i].status === 'fulfilled' ? []
+        : name === 'YouTube' ? youtubeProblem(res[i].reason) : `${name} couldn’t be searched just now.`);
+      if (failed.length) cache.delete(k); // let the next search try again
+      return { sets: res.flatMap(r => r.value || []), failed };
+    }));
+  }
+  return cache.get(k);
+}
+
+async function run(q) {
+  const box = document.querySelector('#web');
+  if (!box) return;
+  const { esc, addSets, render } = window.DJApp;
+  box.innerHTML = `<p class="empty" role="status">Searching the web for “${esc(q)}”…</p>`;
+  const { sets, failed } = await find(q);
+  if (current !== q || !box.isConnected) return; // they've typed something else since
+  done.set(norm(q), { ids: addSets(sets), failed });
+  render(); // shows the new sets in the list, then calls show() below
+}
+
+function report(box, q) {
+  const { esc, removeSets } = window.DJApp;
+  const { ids, failed } = done.get(norm(q)), n = ids.length, enc = encodeURIComponent(q);
+  box.innerHTML = `<p class="hint" role="status">${n
+      ? `Added ${n} set${n > 1 ? 's' : ''} from the web for “${esc(q)}”. They’re saved in this browser. <button type="button" class="ghost">Undo</button>`
+      : `No new sets found on the web for “${esc(q)}”.`}</p>
+    ${failed.map(f => `<p class="hint">${f}</p>`).join('')}
+    ${LOCAL && !window.DJ_CONFIG?.youtubeKey?.trim() ? '<p class="hint">YouTube wasn’t searched: it needs a free key in config.js. The steps are in README.md. (Only you see this note.)</p>' : ''}
+    <p class="webMore">Keep looking on
+      <a href="https://www.youtube.com/results?search_query=${enc}+dj+set" target="_blank" rel="noopener">YouTube</a>
+      <a href="https://soundcloud.com/search/sounds?q=${enc}%20dj%20set&amp;filter.duration=epic" target="_blank" rel="noopener">SoundCloud</a>
+      <a href="https://www.mixcloud.com/search/?q=${enc}" target="_blank" rel="noopener">Mixcloud</a></p>`;
+  if (n) box.querySelector('button').onclick = () => { done.set(norm(q), { ids: [], failed }); removeSets(ids); };
+}
+
+window.WebSearch = {
+  readTitle, lookUp,
+  // Called after each render while there is something in the search box
+  show(q, nothingHere) {
+    clearTimeout(timer);
+    current = q;
+    const box = document.querySelector('#web');
+    if (!box || q.length < 2) return;
+    if (done.has(norm(q)) && !done.get(norm(q)).failed.length) report(box, q);
+    else if (done.has(norm(q))) { report(box, q); done.delete(norm(q)); } // the next search tries again
+    else if (nothingHere) timer = setTimeout(run, 1200, q); // wait until they stop typing, since what's found is saved
+    else {
+      box.innerHTML = '<button type="button" class="ghost">Search the web for more</button>';
+      box.firstChild.onclick = () => run(q);
+    }
+  }
+};
+}
