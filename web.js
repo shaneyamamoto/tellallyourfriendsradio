@@ -1,6 +1,6 @@
 // Looks for an artist's sets on the web, from the visitor's browser, when the archive has none, and adds them to it.
 // Mixcloud's search is open to any site. YouTube's needs a key (see config.js).
-// SoundCloud has no open search, so it gets a link instead.
+// SoundCloud's terms don't allow its results here, so it gets a link instead.
 {
 const cache = new Map(); // search -> promise of { sets, failed }
 const done = new Map(); // search -> { ids, failed } once its sets have been added
@@ -149,6 +149,12 @@ async function run(q) {
   render(); // shows the new sets in the list, then calls show() below
 }
 
+// SoundCloud doesn't allow its results on this site, so this opens its own search, for sets over 30 minutes
+function soundcloudLink(q) {
+  const { norm: plain, ALSO } = window.DJApp, name = Object.keys(ALSO).find(n => plain(n) === plain(q));
+  return `<a class="scBtn" href="https://soundcloud.com/search/sounds?q=${encodeURIComponent((ALSO[name] || q) + ' dj set')}&amp;filter.duration=epic" target="_blank" rel="noopener">Search SoundCloud</a>`;
+}
+
 function report(box, q) {
   const { ids, failed } = done.get(norm(q));
   box.innerHTML = reportHtml(q, ids.length, failed);
@@ -163,8 +169,7 @@ function reportHtml(q, n, failed) {
     ${LOCAL && !window.DJ_CONFIG?.youtubeKey?.trim() ? '<p class="hint">YouTube wasn’t searched: it needs a free key in config.js. The steps are in README.md. (Only you see this note.)</p>' : ''}
     <p class="webMore">Keep looking on
       <a href="https://www.youtube.com/results?search_query=${enc}+dj+set" target="_blank" rel="noopener">YouTube</a>
-      <a href="https://soundcloud.com/search/sounds?q=${enc}%20dj%20set&amp;filter.duration=epic" target="_blank" rel="noopener">SoundCloud</a>
-      <a href="https://www.mixcloud.com/search/?q=${enc}" target="_blank" rel="noopener">Mixcloud</a></p>`;
+      <a href="https://www.mixcloud.com/search/?q=${enc}" target="_blank" rel="noopener">Mixcloud</a> ${soundcloudLink(q)}</p>`;
 }
 
 // ---------- "Search the web for more" under one DJ's sets ----------
@@ -173,7 +178,7 @@ const button = label => `<button type="button" class="ghost go">${label}</button
 
 function moreHtml(name) {
   const m = more.get(name);
-  if (!m) return button('Search the web for more');
+  if (!m) return `<p class="find">${button('Search the web for more')} ${soundcloudLink(name)}</p>`;
   if (m.busy) return '<p class="hint" role="status">Searching the web…</p>';
   return reportHtml(name, m.ids.length, m.failed) + (m.failed.length ? button('Try again') : '');
 }
@@ -215,8 +220,8 @@ window.WebSearch = {
     else if (done.has(norm(q))) { report(box, q); done.delete(norm(q)); } // the next search tries again
     else if (nothingHere) timer = setTimeout(run, 1200, q); // wait until they stop typing, since what's found is saved
     else {
-      box.innerHTML = '<button type="button" class="ghost">Search the web for more</button>';
-      box.firstChild.onclick = () => run(q);
+      box.innerHTML = `<p class="find"><button type="button" class="ghost">Search the web for more</button> ${soundcloudLink(q)}</p>`;
+      box.querySelector('button').onclick = () => run(q);
     }
   }
 };

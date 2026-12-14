@@ -36,18 +36,6 @@ const MAKE = {
       });
     });
   },
-  async soundcloud(box, info) {
-    await loadScript('https://w.soundcloud.com/player/api.js');
-    const f = frame(box, info.embed.replace('auto_play=true', 'auto_play=false') + '&single_active=false', 166);
-    const w = SC.Widget(f), E = SC.Widget.Events;
-    let state = 'paused';
-    await new Promise((ok, no) => { w.bind(E.READY, ok); w.bind(E.ERROR, () => no(new Error('SoundCloud could not play this set.'))); });
-    w.bind(E.PLAY, () => state = 'playing');
-    w.bind(E.PAUSE, () => state = 'paused');
-    w.bind(E.FINISH, () => state = 'ended');
-    const ask = m => new Promise(r => w[m](v => r((v || 0) / 1000)));
-    return { knob: KNOB.soundcloud(w), play: () => w.play(), pause: () => w.pause(), seek: s => w.seekTo(s * 1000), pos: () => ask('getPosition'), dur: () => ask('getDuration'), state: () => state };
-  },
   async mixcloud(box, info) {
     await loadScript('https://widget.mixcloud.com/media/js/widgetApi.js');
     const f = frame(box, info.embed.replace('&autoplay=1', ''), 120);

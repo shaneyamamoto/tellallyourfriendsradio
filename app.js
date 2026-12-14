@@ -2,7 +2,6 @@
 const KEY = 'djsets.added.v1', GONE_KEY = 'djsets.removed.v1';
 const SOURCES = {
   youtube:    { name: 'YouTube',    c: 'var(--yt)' },
-  soundcloud: { name: 'SoundCloud', c: 'var(--sc)' },
   mixcloud:   { name: 'Mixcloud',   c: 'var(--mc)' },
   other:      { name: 'Other links', c: 'var(--other)' }
 };
@@ -28,12 +27,6 @@ function detect(url) {
     id = (id || '').split('/')[0];
     const t = parseInt(u.searchParams.get('t') || u.searchParams.get('start') || '0', 10) || 0;
     return /^[\w-]{6,}$/.test(id) ? { src: 'youtube', id, embed: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0${t ? '&start=' + t : ''}`, h: 'aspect' } : { src: 'other' };
-  }
-  if (on('soundcloud.com')) {
-    // SoundCloud's terms don't allow its player on a site that collects sets unless SoundCloud has agreed in writing
-    if (!window.DJ_CONFIG?.soundcloudPlayer) return { src: 'soundcloud' };
-    const clean = 'https://soundcloud.com' + u.pathname;
-    return { src: 'soundcloud', embed: `https://w.soundcloud.com/player/?url=${encodeURIComponent(clean)}&auto_play=true&color=%23ff7a1a&visual=false&show_comments=false`, h: 166 };
   }
   if (on('mixcloud.com')) {
     let p = u.pathname; if (!p.endsWith('/')) p += '/';
@@ -68,6 +61,9 @@ async function refreshYouTube() {
 }
 let gone = new Set(load(GONE_KEY)); // sets removed by hand, so a web search doesn't add them back
 
+// SoundCloud sets aren't listed: the site only has buttons that search there (web.js)
+const isSoundCloud = d => /(^|\.)soundcloud\.com$/.test(d.host || '');
+
 let files;
 function allSets() {
   // The three data files don't change while the page is open
@@ -78,7 +74,7 @@ function allSets() {
   };
   const mine = added.map(s => prepare({ ...s, _mine: true }));
   const seen = new Set();
-  return [...files.base, ...mine, ...files.rest].filter(s => !seen.has(s.key) && seen.add(s.key));
+  return [...files.base, ...mine, ...files.rest].filter(s => !isSoundCloud(s) && !seen.has(s.key) && seen.add(s.key));
 }
 function prepare(s) {
   const djs = (Array.isArray(s.djs) ? s.djs : [s.djs]).map(d => String(d).trim()).filter(Boolean);
@@ -323,7 +319,8 @@ $('#addBtn').addEventListener('click', () => { $('#addForm').reset(); $('#fSrc')
 $('#fCancel').addEventListener('click', () => dlg.close());
 $('#fUrl').addEventListener('input', e => {
   const d = detect(e.target.value.trim());
-  $('#fSrc').textContent = e.target.value ? `Source: ${SOURCES[d.src].name}${d.embed ? ' (plays inline)' : ' (link only)'}` : '';
+  e.target.setCustomValidity(isSoundCloud(d) ? 'SoundCloud links can’t be added. Use a YouTube or Mixcloud link.' : '');
+  $('#fSrc').textContent = e.target.validationMessage && isSoundCloud(d) ? e.target.validationMessage : e.target.value ? `Source: ${SOURCES[d.src].name}${d.embed ? ' (plays inline)' : ' (link only)'}` : '';
 });
 $('#addForm').addEventListener('submit', e => {
   e.preventDefault();

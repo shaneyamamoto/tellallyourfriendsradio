@@ -13,13 +13,12 @@ function loadScript(src, sri) {
   });
 }
 
-// One interface over the three players' volume, always 0 to 100
+// One interface over the players' volume, always 0 to 100
 const KNOB = {
   youtube: p => ({
     set: v => { if (v) { p.unMute(); p.setVolume(v); } else p.mute(); },
     get: () => p.isMuted() ? 0 : p.getVolume() // YouTube has its own volume button, so follow it
   }),
-  soundcloud: w => ({ set: v => w.setVolume(v) }),
   mixcloud: w => {
     // Mixcloud goes back to its own saved level around when the sound starts, so keep checking while it plays
     let v = 100;
@@ -34,12 +33,6 @@ const ATTACH = {
     await loadScript('https://www.youtube.com/iframe_api');
     await new Promise(r => window.YT.ready(r));
     return new Promise(ok => { const p = new YT.Player(f, { events: { onReady: () => ok(p) } }); });
-  },
-  async soundcloud(f) {
-    await loadScript('https://w.soundcloud.com/player/api.js');
-    const w = SC.Widget(f);
-    await new Promise(ok => w.bind(SC.Widget.Events.READY, ok));
-    return w;
   },
   async mixcloud(f) {
     await loadScript('https://widget.mixcloud.com/media/js/widgetApi.js');

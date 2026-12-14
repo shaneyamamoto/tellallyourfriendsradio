@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Security: the page may only load from and send to these addresses. A new player or service has to be added here. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.youtube.com https://w.soundcloud.com https://widget.mixcloud.com https://cdn.jsdelivr.net/npm/peerjs@1.5.4/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://api.mixcloud.com https://www.googleapis.com https://0.peerjs.com wss://0.peerjs.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://w.soundcloud.com https://player-widget.mixcloud.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.youtube.com https://widget.mixcloud.com https://cdn.jsdelivr.net/npm/peerjs@1.5.4/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://api.mixcloud.com https://www.googleapis.com https://0.peerjs.com wss://0.peerjs.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player-widget.mixcloud.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>Tell All Your Friends Radio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -27,7 +27,7 @@
 <dialog id="addDlg">
   <form id="addForm" method="dialog">
     <h2>Add a set</h2>
-    <label>Link <input id="fUrl" type="url" required placeholder="YouTube, SoundCloud or Mixcloud URL"></label>
+    <label>Link <input id="fUrl" type="url" required placeholder="YouTube or Mixcloud URL"></label>
     <p id="fSrc" class="hint"></p>
     <label>Title <input id="fTitle" required></label>
     <label>DJs <input id="fDjs" required placeholder="One name, or several separated by commas for a b2b"></label>

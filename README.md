@@ -1,6 +1,6 @@
 # Tell All Your Friends Radio
 
-A static site that collects DJ sets from YouTube, SoundCloud and Mixcloud, sorted by DJ.
+A static site that collects DJ sets from YouTube and Mixcloud, sorted by DJ.
 
 - **Home**: every DJ, grouped by letter. Each DJ's solo sets are grouped by source, followed by their B2B sets.
 - Clicking a DJ's name on a set opens that DJ's section. `#dj-name` at the end of the address links straight to it.
@@ -13,7 +13,7 @@ A static site that collects DJ sets from YouTube, SoundCloud and Mixcloud, sorte
 Edit `sets.js`. Paste the normal page URL and the source is detected for you:
 
 ```js
-{ title: "Live at X", djs: ["DJ One", "DJ Two"], url: "https://soundcloud.com/...", date: "2025-06-01", where: "Berlin" }
+{ title: "Live at X", djs: ["DJ One", "DJ Two"], url: "https://www.mixcloud.com/...", date: "2025-06-01", where: "Berlin" }
 ```
 
 More than one name in `djs` makes it a b2b. You can also use **Add a set** on the page. Those sets are saved in your browser only, so click **Copy library** and paste the result into `sets.js` to keep them.
@@ -42,7 +42,7 @@ The code is in `room.js`. Browsers connect directly to each other using PeerJS, 
 Checked on 2026-12-14. This is a careful reading, not legal advice, and terms change.
 
 - **Keep the site personal and non-commercial.** No ads, sponsors or paid access. Mixcloud allows its players only on personal, non-commercial sites. For anything bigger, ask support@mixcloud.com first.
-- **SoundCloud sets are links, not players.** SoundCloud doesn't allow its player on a site that collects sets, or that is about one genre or artist, without its written consent. If you get consent, add `soundcloudPlayer: true` inside `window.DJ_CONFIG`, in `config.js` and in `.github/workflows/daily-scan.yml`.
+- **SoundCloud is only a search button.** Its terms don't allow its player or search results on a site that collects sets without its written consent, so SoundCloud links are left out of the list and can't be added.
 - **The scan doesn't read YouTube or SoundCloud.** Their terms don't allow automated access outside their official APIs. The channel lists are kept under `off` in `scan-config.json`.
 - **YouTube search results are refreshed or deleted within 30 days**, and **Copy library** leaves them out. To keep one for good, add it yourself with **Add a set**.
 - **Don't cover, shrink or hide the players**, and never put `config.js` in the repository: YouTube doesn't allow keys in open source projects.
@@ -92,7 +92,7 @@ To include YouTube you need a free key from Google. Until there is one, only Mix
 4. Restrict the key. Under application restrictions choose **Websites** and add `http://localhost:8765/*`, plus your site's address once it's online. Under API restrictions choose **YouTube Data API v3**.
 5. Put the key between the quotes in `config.js` (create it if it's missing: `window.DJ_CONFIG = { youtubeKey: "" };`), save, and reload the site.
 
-The free allowance is about 100 searches a day, shared by everyone who uses the site. SoundCloud has no open search, so results include a link to it instead.
+The free allowance is about 100 searches a day, shared by everyone who uses the site. SoundCloud doesn't allow its results on a site like this, so every search and DJ section has a **Search SoundCloud** button that opens SoundCloud's own search instead.
 
 ## Running it
 
