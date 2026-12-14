@@ -47,7 +47,7 @@ Checked on 2026-12-14. This is a careful reading, not legal advice, and terms ch
 - **The scan doesn't read YouTube or SoundCloud.** Their terms don't allow automated access outside their official APIs. The channel lists are kept under `off` in `scan-config.json`.
 - **YouTube search results are refreshed or deleted within 30 days**, and **Copy library** leaves them out. To keep one for good, add it yourself with **Add a set**.
 - **Don't cover, shrink or hide the players**, and never put `config.js` in the repository: YouTube doesn't allow keys in open source projects.
-- **Before going online**, add a way to contact you to `privacy.html`.
+- `privacy.html` gives `contact@tayfradio.com` as the contact address. Namecheap forwards it, so keep that working.
 
 Terms: [YouTube API policies](https://developers.google.com/youtube/terms/developer-policies), [YouTube player rules](https://developers.google.com/youtube/terms/required-minimum-functionality), [SoundCloud](https://soundcloud.com/terms-of-use), [Mixcloud](https://www.mixcloud.com/terms/).
 
