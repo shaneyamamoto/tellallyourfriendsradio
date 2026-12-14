@@ -48,6 +48,11 @@ jobs:
           printf 'window.DJ_CONFIG = { youtubeKey: "%s" };\n' "$YOUTUBE_KEY" > _site/config.js
 
       - uses: actions/configure-pages@v5
+      # Named per attempt, so a failed publish can be re-run
       - uses: actions/upload-pages-artifact@v3
+        with:
+          name: github-pages-${{ github.run_attempt }}
       - id: deploy
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}

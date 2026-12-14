@@ -84,7 +84,6 @@ async function mixcloud(q) {
     .filter(x => x.who))
     // NTS shows don't play on other sites, so they go last
     .sort((a, b) => (a.r.user.username === 'NTSRadio') - (b.r.user.username === 'NTSRadio') || b.r.play_count - a.r.play_count)
-    .slice(0, 12)
     .map(({ r, who }) => ({
       title: r.name, djs: who.djs, url: 'https://www.mixcloud.com' + r.key, date: r.created_time.slice(0, 10),
       notes: `${Math.round(r.audio_length / 60)} min, uploaded by ${r.user.name}`,
@@ -133,6 +132,12 @@ function find(q) {
   return cache.get(k);
 }
 
+// What to add from a search: at most 12 from Mixcloud, not counting the ones already in the archive
+function pick(sets) {
+  let n = 0;
+  return sets.filter(s => s.via === 'youtube' || (!window.DJApp.knows(s) && ++n <= 12));
+}
+
 async function run(q) {
   const box = document.querySelector('#web');
   if (!box) return;
@@ -140,15 +145,19 @@ async function run(q) {
   box.innerHTML = `<p class="empty" role="status">Searching the web for “${esc(q)}”…</p>`;
   const { sets, failed } = await find(q);
   if (current !== q || !box.isConnected) return; // they've typed something else since
-  done.set(norm(q), { ids: addSets(sets), failed });
+  done.set(norm(q), { ids: addSets(pick(sets)), failed });
   render(); // shows the new sets in the list, then calls show() below
 }
 
 function report(box, q) {
-  const { esc, removeSets } = window.DJApp;
-  const { ids, failed } = done.get(norm(q)), n = ids.length, enc = encodeURIComponent(q);
-  box.innerHTML = `<p class="hint" role="status">${n
-      ? `Added ${n} set${n > 1 ? 's' : ''} from the web for “${esc(q)}”. They’re saved in this browser. <button type="button" class="ghost">Undo</button>`
+  const { ids, failed } = done.get(norm(q));
+  box.innerHTML = reportHtml(q, ids.length, failed);
+  if (ids.length) box.querySelector('.undo').onclick = () => { done.set(norm(q), { ids: [], failed }); window.DJApp.removeSets(ids); };
+}
+function reportHtml(q, n, failed) {
+  const { esc } = window.DJApp, enc = encodeURIComponent(q);
+  return `<p class="hint" role="status">${n
+      ? `Added ${n} set${n > 1 ? 's' : ''} from the web for “${esc(q)}”. They’re saved in this browser. <button type="button" class="ghost undo">Undo</button>`
       : `No new sets found on the web for “${esc(q)}”.`}</p>
     ${failed.map(f => `<p class="hint">${f}</p>`).join('')}
     ${LOCAL && !window.DJ_CONFIG?.youtubeKey?.trim() ? '<p class="hint">YouTube wasn’t searched: it needs a free key in config.js. The steps are in README.md. (Only you see this note.)</p>' : ''}
@@ -156,11 +165,46 @@ function report(box, q) {
       <a href="https://www.youtube.com/results?search_query=${enc}+dj+set" target="_blank" rel="noopener">YouTube</a>
       <a href="https://soundcloud.com/search/sounds?q=${enc}%20dj%20set&amp;filter.duration=epic" target="_blank" rel="noopener">SoundCloud</a>
       <a href="https://www.mixcloud.com/search/?q=${enc}" target="_blank" rel="noopener">Mixcloud</a></p>`;
-  if (n) box.querySelector('button').onclick = () => { done.set(norm(q), { ids: [], failed }); removeSets(ids); };
 }
 
+// ---------- "Search the web for more" under one DJ's sets ----------
+const more = new Map(); // DJ -> { busy } while searching, then { ids, failed }
+const button = label => `<button type="button" class="ghost go">${label}</button>`;
+
+function moreHtml(name) {
+  const m = more.get(name);
+  if (!m) return button('Search the web for more');
+  if (m.busy) return '<p class="hint" role="status">Searching the web…</p>';
+  return reportHtml(name, m.ids.length, m.failed) + (m.failed.length ? button('Try again') : '');
+}
+async function searchMore(name) {
+  const { addSets, showFound, slug, norm: plain, ALSO } = window.DJApp;
+  const boxes = () => [...document.querySelectorAll('#main .more')].filter(b => b.dataset.name === name);
+  const draw = () => boxes().forEach(b => (b.innerHTML = moreHtml(name)));
+  const earlier = more.get(name)?.ids || [];
+  more.set(name, { busy: true });
+  draw();
+  const alias = ALSO[name], { sets, failed } = await find(alias || name);
+  // Only sets this DJ plays: a search can also turn up other people's
+  const theirs = sets.map(s => alias ? { ...s, djs: s.djs.map(d => plain(d) === alias ? name : d) } : s)
+    .filter(s => s.djs.some(d => slug(d) === slug(name)));
+  const ids = addSets(pick(theirs));
+  more.set(name, { ids: [...earlier, ...ids], failed });
+  draw();
+  showFound(boxes()[0], ids);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('.more .go, .more .undo');
+  if (!b) return;
+  const { name } = b.closest('.more').dataset;
+  if (b.matches('.go')) return searchMore(name);
+  const { ids } = more.get(name);
+  more.delete(name);
+  window.DJApp.removeSets(ids);
+});
+
 window.WebSearch = {
-  readTitle, lookUp,
+  readTitle, lookUp, moreHtml,
   // Called after each render while there is something in the search box
   show(q, nothingHere) {
     clearTimeout(timer);

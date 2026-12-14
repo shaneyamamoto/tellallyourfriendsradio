@@ -81,7 +81,7 @@ The date on a found set is usually the upload date.
 
 ## Web search
 
-When a search finds nothing in the archive, the site searches Mixcloud from the visitor's browser and adds what it finds to the archive in that browser only. **Undo** removes everything that search added, and **Remove** on a card removes one set. Removed sets aren't added back. When the archive already has matches, **Search the web for more** does the same.
+When a search finds nothing in the archive, the site searches Mixcloud from the visitor's browser and adds what it finds to the archive in that browser only. **Undo** removes everything that search added, and **Remove** on a card removes one set. Removed sets aren't added back. When the archive already has matches, **Search the web for more** does the same. That button is also under the sets on every DJ page and in every DJ section, where it adds only sets that DJ plays. Each new YouTube search uses part of the key's free daily allowance (about 100 searches a day, shared by all visitors).
 
 Artists are read from the set titles, never from the uploader. A set is skipped when its title doesn't say who is playing.
 
