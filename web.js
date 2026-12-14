@@ -202,7 +202,7 @@ function reportHtml(q, n, failed) {
       <a href="https://www.mixcloud.com/search/?q=${enc}" target="_blank" rel="noopener">Mixcloud</a> ${soundcloudLink(q)}</p>`;
 }
 
-// ---------- "Search the web for more" under one DJ's sets ----------
+// ---------- "Search the web for more" in one DJ's section ----------
 const more = new Map(); // DJ -> { busy } while searching, then { ids, failed }
 const button = label => `<button type="button" class="ghost go">${label}</button>`;
 

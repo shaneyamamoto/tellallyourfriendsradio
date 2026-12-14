@@ -132,7 +132,7 @@ function groupBySource(list) {
 
 const counts = sets => { const b2b = sets.filter(s => s.b2b).length; return `${sets.length - b2b} solo · ${b2b} b2b`; };
 
-// "Search the web for more" under a DJ's sets: web.js fills it and handles the clicks
+// "Search the web for more" above a DJ's sets: web.js fills it and handles the clicks
 const moreBox = name => `<div class="more" data-name="${esc(name)}">${window.WebSearch.moreHtml(name)}</div>`;
 
 // Collapsible DJ entry inside a letter group. Its id is what #dj-name links point to.
@@ -148,7 +148,7 @@ function djNested(name, sets, open) {
 function djBody(name, sets) {
   const solo = sets.filter(s => !s.b2b);
   const b2b = sets.filter(s => s.b2b);
-  return (solo.length ? groupBySource(solo) : '') + (b2b.length ? `<h4 class="b2bHead">B2B sets</h4>${groupBySource(b2b)}` : '') + moreBox(name);
+  return moreBox(name) + (solo.length ? groupBySource(solo) : '') + (b2b.length ? `<h4 class="b2bHead">B2B sets</h4>${groupBySource(b2b)}` : '');
 }
 
 const letterOf = name => { const c = name.normalize('NFKD').charAt(0).toUpperCase(); return /[A-Z]/.test(c) ? c : '#'; };
