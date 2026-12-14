@@ -76,12 +76,30 @@ function readTitle(title, q, uploader) {
 // When some sets are by the artist searched for, only those count. Otherwise it was a show or a label, and all do.
 const keep = list => list.some(x => x.who.about) ? list.filter(x => x.who.about) : list;
 
+// ---------- did the artist really play it? ----------
+// Fans also name mixes after the artists whose tracks they used ("Tchami vs Oliver Heldens", "Aphex Twin (Ambient Mix)").
+// A set counts when the artist uploaded it, or when it names an event, show, station, club or label.
+const FAN = /\b(tribute|homage|appreciation of|inspired by|in the style of|style mix|fan ?(made|mix)|unofficial|best of|greatest|hits|top \d+|megamix|mash-?ups?|non-?stop|playlist|discography|production mix|all tracks|only tracks|(songs?|music|tracks|tunes) (by|of|from)|compiled by|(re)?mixed( live)? by|mix by|vinyl only mix|warm ?up (set )?(for|@)|opening set for|my (opening|warm)|(deep|future|tropical|tech|afro|melodic)? ?(house|techno|trance|edm|amapiano) (party )?mix (19|20)\d\d|mix \(?(19|20)\d\d ?- ?(19|20)\d\d)/i;
+const FAN_NOTES = /\b(tribute (mix|to)|my (own )?(tribute|favou?rite (tracks|songs|tunes))|i (decided|wanted) to (put together|make|mix|create)|i('ve| have)? (put together|made|created|mixed|compiled|recorded) (this|a|an|my)|(mixed|compiled|selected) by me|fan ?(made|mix)|unofficial|first attempt at mixing|featuring (the )?(works|tracks|music|songs) (of|by))/i;
+const PLAYED = /@|\blive\b|\bat\b|\b(boiler ?room|cercle|lot ?radio|h[oö]r|nts|rinse|bbc|radio|fm|sirius|kexp|essential mix|guest ?mix|exclusive( guest)? mix|promo mix|podcast|podcats|cast|resident advisor|ra[. ]?\d+|fact|xlr8r|mixmag|dj ?mag|fabric(live)?|dj-?kicks|global underground|dekmantel|awakenings|tomorrowland|ultra|umf|edc|coachella|creamfields|glastonbury|sonar|sonus|movement|time ?warp|lollapalooza|burning man|defqon|qlimax|amf|ade|festival|fest|club|warehouse|terrace|rooftop|beach|boat|cruise|closing|opening|takeover|residency|session|sessions|series|show|showcase|episode|state of trance|asot|group therapy|live ?stream|set|lab|nature ?one|mix mission|drumcode|afterlife)\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* (\d{1,2}(st|nd|rd|th)?,? )?(19|20)\d\d|\d{1,2}[-./ ]\d{1,2}[-./ ]\d{2,4}|(19|20)\d\d[-./]\d\d/i;
+const OFFICIAL = /\b(radio|fm|records?|recordings|label|festival|fest|club|magazine|(mix)?mag|podcasts?|events?|sessions?|ibiza|xlr8r|fact|fabric|ultra|insomniac|ukf|dmy|lwe|nts|rinse|boiler room|cercle|official)\b/i;
+// A list of names is a tracklist or a radio show's playlist: "Show 642 | Lunice | Erykah Badu | Daedelus"
+const listed = title => (title.match(/\s[|•]\s|,\s|\s-\s/g) || []).length >= 3 && !/@|\b(b2b|live|festival|defqon|qlimax|q-base|x-qlusive|freaqshow|guest mix)\b/i.test(title);
+// "Mix for Jyoty" is by someone else, and "Madlib Mix" says nothing but whose tracks it uses
+const about = (title, d) => norm(title).includes(' for ' + norm(d).trim() + ' ') || new RegExp('^ ' + norm(d).trim().replace(/[^\p{L}\p{N} ]/gu, '') + '( \\w+)? mix $', 'u').test(norm(title));
+function played(title, djs, uploader, notes = '') {
+  const own = djs.some(d => bare(uploader).replace(/(official|music|dj)$/, '') === bare(d).replace(/^dj/, '') || same(uploader, d));
+  if (own) return true;
+  const rest = djs.reduce((t, d) => t.replace(new RegExp('(?<!(inspired|songs?|music|tracks|tunes|style|tribute) )\\bby ' + d.replace(/[^\p{L}\p{N} ]/gu, '.'), 'iu'), ''), title); // "mixed by Pete Tong" is fine on a Pete Tong set
+  return !FAN.test(rest) && !FAN_NOTES.test(notes) && !norm(notes).includes(' mixed by ' + norm(uploader).trim() + ' ') && !listed(title) && !djs.some(d => about(title, d)) && (rest !== title || PLAYED.test(title) || OFFICIAL.test(uploader));
+}
+
 async function mixcloud(q) {
   const d = await getJson(`https://api.mixcloud.com/search/?type=cloudcast&limit=60&q=${encodeURIComponent(q)}`);
   return keep(d.data
     .filter(r => r.audio_length >= 1200 && norm(r.name).includes(norm(q)))
     .map(r => ({ r, who: readTitle(r.name, q, r.user.name) }))
-    .filter(x => x.who))
+    .filter(x => x.who && played(x.r.name, x.who.djs, x.r.user.name)))
     // NTS shows don't play on other sites, so they go last
     .sort((a, b) => (a.r.user.username === 'NTSRadio') - (b.r.user.username === 'NTSRadio') || b.r.play_count - a.r.play_count)
     .map(({ r, who }) => ({
@@ -102,7 +120,7 @@ async function youtube(q, key) {
     .map(i => ({ id: i.id.videoId, title: plain(i.snippet.title), by: plain(i.snippet.channelTitle), date: i.snippet.publishedAt.slice(0, 10) }))
     .filter(v => norm(v.title + ' ' + v.by).includes(norm(q)) && !/full album|official (music )?video|aftermovie|reaction/i.test(v.title))
     .map(v => ({ v, who: readTitle(v.title, q, v.by) }))
-    .filter(x => x.who))
+    .filter(x => x.who && played(x.v.title, x.who.djs, x.v.by, info.get(x.v.id).about)))
     .map(({ v, who }) => ({ title: v.title, djs: who.djs, url: 'https://www.youtube.com/watch?v=' + v.id, date: v.date, notes: 'Uploaded by ' + v.by, via: 'youtube', got: Date.now() }));
 }
 // Current details of YouTube videos, by id. Videos that were deleted, made private or made for kids are left out.
@@ -112,7 +130,7 @@ async function lookUp(ids, key = window.DJ_CONFIG?.youtubeKey?.trim()) {
   for (let i = 0; i < ids.length; i += 50) {
     const d = await getJson('https://www.googleapis.com/youtube/v3/videos?' + new URLSearchParams({ part: 'snippet,status', id: ids.slice(i, i + 50).join(), key }));
     for (const v of d.items) if (v.status.embeddable && !v.status.madeForKids) {
-      found.set(v.id, { title: v.snippet.title, date: v.snippet.publishedAt.slice(0, 10), notes: 'Uploaded by ' + v.snippet.channelTitle });
+      found.set(v.id, { title: v.snippet.title, date: v.snippet.publishedAt.slice(0, 10), notes: 'Uploaded by ' + v.snippet.channelTitle, about: v.snippet.description });
     }
   }
   return found;
@@ -138,14 +156,26 @@ function pick(sets) {
   return sets.filter(s => s.via === 'youtube' || (!window.DJApp.knows(s) && ++n <= 12));
 }
 
+// Mixcloud's search leaves out the uploader's notes, which often say a mix is a tribute, so read them before adding a set
+async function checked(sets) {
+  const ok = await Promise.all(sets.map(async s => {
+    if (s.via === 'youtube') return true; // already checked
+    try {
+      const r = await getJson(s.url.replace('www.mixcloud.com', 'api.mixcloud.com'));
+      return played(s.title, s.djs, r.user.name, r.description || '');
+    } catch { return true; }
+  }));
+  return sets.filter((s, i) => ok[i]);
+}
+
 async function run(q) {
   const box = document.querySelector('#web');
   if (!box) return;
   const { esc, addSets, render } = window.DJApp;
   box.innerHTML = `<p class="empty" role="status">Searching the web for “${esc(q)}”…</p>`;
-  const { sets, failed } = await find(q);
+  const { sets, failed } = await find(q), fresh = await checked(pick(sets));
   if (current !== q || !box.isConnected) return; // they've typed something else since
-  done.set(norm(q), { ids: addSets(pick(sets)), failed });
+  done.set(norm(q), { ids: addSets(fresh), failed });
   render(); // shows the new sets in the list, then calls show() below
 }
 
@@ -193,7 +223,7 @@ async function searchMore(name) {
   // Only sets this DJ plays: a search can also turn up other people's
   const theirs = sets.map(s => alias ? { ...s, djs: s.djs.map(d => plain(d) === alias ? name : d) } : s)
     .filter(s => s.djs.some(d => slug(d) === slug(name)));
-  const ids = addSets(pick(theirs));
+  const ids = addSets(await checked(pick(theirs)));
   more.set(name, { ids: [...earlier, ...ids], failed });
   draw();
   showFound(boxes()[0], ids);
@@ -209,7 +239,7 @@ document.addEventListener('click', e => {
 });
 
 window.WebSearch = {
-  readTitle, lookUp, moreHtml,
+  readTitle, played, lookUp, moreHtml,
   // Called after each render while there is something in the search box
   show(q, nothingHere) {
     clearTimeout(timer);

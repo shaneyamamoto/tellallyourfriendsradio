@@ -22,7 +22,7 @@ Other links (Bandcamp, NTS and so on) are listed under "Other links" with an ope
 
 ## Popular DJs
 
-`popular.js` holds about 2,900 Mixcloud sets by popular DJs, gathered on 2026-12-14 with a search for each DJ. The names come from the DJ Mag Top 100 (2026), Nylon's dance list, Techno Airlines' directory and a hand-picked list across genres. Many are fan uploads, marked "Uploaded by". YouTube and SoundCloud sets were removed because they had been collected from feeds, which those sites don't allow.
+`popular.js` holds about 2,800 Mixcloud sets by popular DJs, gathered on 2026-12-14 with a search for each DJ. The names come from the DJ Mag Top 100 (2026), Nylon's dance list, Techno Airlines' directory and a hand-picked list across genres. Many are fan uploads, marked "Uploaded by". YouTube and SoundCloud sets were removed because they had been collected from feeds, which those sites don't allow.
 
 Each DJ has at most a few sets per source. Artists are read from the titles, so expect the odd mistake: delete a set's line to remove it. Dates are usually upload dates. The daily scan reads this file but never changes it, and it doesn't search again for these DJs.
 
@@ -82,7 +82,7 @@ The date on a found set is usually the upload date.
 
 When a search finds nothing in the archive, the site searches Mixcloud from the visitor's browser and adds what it finds to the archive in that browser only. **Undo** removes everything that search added, and **Remove** on a card removes one set. Removed sets aren't added back. When the archive already has matches, **Search the web for more** does the same. That button is also in every DJ section, where it adds only sets that DJ plays. Each new YouTube search uses part of the key's free daily allowance (about 100 searches a day, shared by all visitors).
 
-Artists are read from the set titles, never from the uploader. A set is skipped when its title doesn't say who is playing.
+Artists are read from the set titles, never from the uploader. A set is skipped when its title doesn't say who is playing. Fan-made mixes are skipped too: unless the artist uploaded it, a set has to name a real event, show, station, club or label, and its title and description can't read like a tribute or a tracklist (`played()` in `web.js`).
 
 To include YouTube you need a free key from Google. Until there is one, only Mixcloud is searched.
 

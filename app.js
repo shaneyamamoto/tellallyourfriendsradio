@@ -53,8 +53,8 @@ async function refreshYouTube() {
   added = added.flatMap(s => {
     if (!old.some(o => o._id === s._id)) return [s];
     if (!now) return age(s) > 29 ? [] : [s]; // couldn't check: keep it only while that's allowed
-    const v = now.get(detect(s.url).id);
-    return v ? [{ ...s, ...v, got: Date.now() }] : []; // gone from YouTube
+    const { about, ...v } = now.get(detect(s.url).id) || {};
+    return v.title ? [{ ...s, ...v, got: Date.now() }] : []; // gone from YouTube
   });
   saveAdded(added);
   if (!document.querySelector('.card .player')) render();
@@ -64,6 +64,9 @@ let gone = new Set(load(GONE_KEY)); // sets removed by hand, so a web search doe
 // SoundCloud sets aren't listed: the site only has buttons that search there (web.js)
 const isSoundCloud = d => /(^|\.)soundcloud\.com$/.test(d.host || '');
 
+// Sets saved by a web search before it left out fan-made mixes. Ones added by hand always show.
+const fanMade = s => { const by = /^u\d+-\d+$/.test(s._id) && /uploaded by (.+)$/i.exec(s.notes || ''); return !!by && !window.WebSearch.played(s.title, s.djs, by[1]); };
+
 let files;
 function allSets() {
   // The three data files don't change while the page is open
@@ -72,7 +75,7 @@ function allSets() {
     rest: [...(window.FOUND || []).map((s, i) => prepare({ ...s, _id: 'f' + i, _found: true })), // from the daily scan
            ...(window.POPULAR || []).map((s, i) => prepare({ ...s, _id: 'p' + i, _found: true }))]
   };
-  const mine = added.map(s => prepare({ ...s, _mine: true }));
+  const mine = added.filter(s => !fanMade(s)).map(s => prepare({ ...s, _mine: true }));
   const seen = new Set();
   return [...files.base, ...mine, ...files.rest].filter(s => !isSoundCloud(s) && !seen.has(s.key) && seen.add(s.key));
 }
