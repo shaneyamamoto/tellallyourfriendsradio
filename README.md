@@ -3,8 +3,7 @@
 A static site that collects DJ sets from YouTube, SoundCloud and Mixcloud, sorted by DJ.
 
 - **Home**: every DJ, grouped by letter. Each DJ's solo sets are grouped by source, followed by their B2B sets.
-- **DJ page** (`#dj-name`): one DJ only.
-- **B2B sets** (`#b2b`): every set with two or more DJs, grouped by source. Nothing links to this page at the moment.
+- Clicking a DJ's name on a set opens that DJ's section. `#dj-name` at the end of the address links straight to it.
 - **Listening rooms** (`?room=code`): everyone with the link hears the same set at the same moment.
 - Players load only when you click **Play here**, so a large library stays fast.
 - **Volume**: every player has its own slider, and the speaker icon mutes it (`volume.js`). In a listening room the slider changes only your own sound.
@@ -81,7 +80,7 @@ The date on a found set is usually the upload date.
 
 ## Web search
 
-When a search finds nothing in the archive, the site searches Mixcloud from the visitor's browser and adds what it finds to the archive in that browser only. **Undo** removes everything that search added, and **Remove** on a card removes one set. Removed sets aren't added back. When the archive already has matches, **Search the web for more** does the same. That button is also under the sets on every DJ page and in every DJ section, where it adds only sets that DJ plays. Each new YouTube search uses part of the key's free daily allowance (about 100 searches a day, shared by all visitors).
+When a search finds nothing in the archive, the site searches Mixcloud from the visitor's browser and adds what it finds to the archive in that browser only. **Undo** removes everything that search added, and **Remove** on a card removes one set. Removed sets aren't added back. When the archive already has matches, **Search the web for more** does the same. That button is also in every DJ section, where it adds only sets that DJ plays. Each new YouTube search uses part of the key's free daily allowance (about 100 searches a day, shared by all visitors).
 
 Artists are read from the set titles, never from the uploader. A set is skipped when its title doesn't say who is playing.
 

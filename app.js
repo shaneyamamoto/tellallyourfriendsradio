@@ -122,46 +122,34 @@ function card(s) {
   </article>`;
 }
 
-function groupBySource(list, headTag = 'h3') {
+function groupBySource(list) {
   return ORDER.map(k => {
     const items = list.filter(s => s.src === k).sort(byDate);
     if (!items.length) return '';
-    return `<${headTag} class="src" style="--c:${SOURCES[k].c}">${SOURCES[k].name} <small>${items.length}</small></${headTag}>
+    return `<h4 class="src" style="--c:${SOURCES[k].c}">${SOURCES[k].name} <small>${items.length}</small></h4>
       <div class="grid">${items.map(card).join('')}</div>`;
   }).join('');
 }
 
 const counts = sets => { const b2b = sets.filter(s => s.b2b).length; return `${sets.length - b2b} solo · ${b2b} b2b`; };
 
-function djBlock(name, sets, linkName) {
-  const solo = sets.filter(s => !s.b2b);
-  const b2b = sets.filter(s => s.b2b);
-  const title = linkName ? `<a href="#dj-${slug(name)}">${esc(name)}</a>` : esc(name);
-  return `<section class="dj">
-    <div class="djHead"><h1>${title}</h1><p class="ct">${counts(sets)}</p></div>
-    ${solo.length ? groupBySource(solo) : '<p class="empty">No solo sets yet.</p>'}
-    ${b2b.length ? `<h2 class="b2bHead">B2B sets</h2>${groupBySource(b2b)}` : ''}
-    ${moreBox(name)}
-  </section>`;
-}
-
 // "Search the web for more" under a DJ's sets: web.js fills it and handles the clicks
 const moreBox = name => `<div class="more" data-name="${esc(name)}">${window.WebSearch.moreHtml(name)}</div>`;
 
-// Collapsible DJ entry used inside a letter group on the home page.
+// Collapsible DJ entry inside a letter group. Its id is what #dj-name links point to.
 // Its cards are built when it is first opened: there are thousands of sets.
 let nested = new Map(); // DJ slug -> { name, sets: the ones to show }
 function djNested(name, sets, open) {
   nested.set(slug(name), { name, sets });
-  return `<details class="djn" data-dj="${slug(name)}" ${open ? 'open' : ''}>
-    <summary><span class="nm">${esc(name)}</span><span class="ct">${counts(sets)}</span>${sets.some(isNew) ? '<span class="new">New</span>' : ''}<a class="pg" href="#dj-${slug(name)}">DJ page</a></summary>
+  return `<details class="djn" id="dj-${slug(name)}" data-dj="${slug(name)}" ${open ? 'open' : ''}>
+    <summary><span class="nm">${esc(name)}</span><span class="ct">${counts(sets)}</span>${sets.some(isNew) ? '<span class="new">New</span>' : ''}</summary>
     <div class="body">${open ? djBody(name, sets) : ''}</div>
   </details>`;
 }
 function djBody(name, sets) {
   const solo = sets.filter(s => !s.b2b);
   const b2b = sets.filter(s => s.b2b);
-  return (solo.length ? groupBySource(solo, 'h4') : '') + (b2b.length ? `<h4 class="b2bHead">B2B sets</h4>${groupBySource(b2b, 'h4')}` : '') + moreBox(name);
+  return (solo.length ? groupBySource(solo) : '') + (b2b.length ? `<h4 class="b2bHead">B2B sets</h4>${groupBySource(b2b)}` : '') + moreBox(name);
 }
 
 const letterOf = name => { const c = name.normalize('NFKD').charAt(0).toUpperCase(); return /[A-Z]/.test(c) ? c : '#'; };
@@ -204,9 +192,7 @@ function showFound(box, ids) {
     const body = el.querySelector('.body'); // a b2b partner's section changes too
     if (body.firstChild && !body.contains(box) && !body.querySelector('.player')) body.innerHTML = el.open ? djBody(was.name, list) : '';
   }
-  const page = box?.closest('.dj'), d = page && bySlug.get(slug(box.dataset.name));
-  if (d) page.querySelector('.ct').textContent = counts(d.sets);
-  box?.insertAdjacentHTML('beforeend', groupBySource(sets.filter(s => ids.includes(s._id)), 'h4'));
+  box?.insertAdjacentHTML('beforeend', groupBySource(sets.filter(s => ids.includes(s._id))));
 }
 
 // Sets from a web search go straight into the archive, in this browser. Returns the ones that were new (used by web.js)
@@ -227,59 +213,56 @@ function removeSets(ids) {
   render();
 }
 
-let drawn = ''; // the page and search last drawn
+let drawn = ''; // the search last drawn
 function render() {
   const sets = SETS_CACHE = allSets();
   const q = norm($('#q').value);
   const djs = djIndex(sets);
-  let hash = location.hash.slice(1);
-  try { hash = decodeURIComponent(hash); } catch {} // a garbled link still shows the site
-  const b2bAll = sets.filter(s => s.b2b);
 
   const groups = new Map();
   for (const d of djs) { const l = letterOf(d.name); if (!groups.has(l)) groups.set(l, []); groups.get(l).push(d); }
   const letters = [...groups.keys()].sort((a, b) => (a === '#') - (b === '#') || a.localeCompare(b));
   $('#letters').innerHTML = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'].map(l =>
     groups.has(l) ? `<a href="#${letterId(l)}">${l}</a>` : `<span>${l}</span>`).join('');
-  for (const a of document.querySelectorAll('#letters a')) {
-    const h = a.getAttribute('href').slice(1);
-    a.classList.toggle('on', h === hash);
-  }
+  markLetter();
 
-  let html = '', nothingHere = false;
-  if (!q && hash === 'b2b') {
-    const list = b2bAll;
-    html = `<div class="page"><h1>B2B sets</h1><p class="lead">Every set with two or more DJs on the decks, grouped by where it lives.</p>
-      ${list.length ? groupBySource(list, 'h2') : '<p class="empty">No b2b sets yet.</p>'}</div>`;
-  } else if (!q && hash.startsWith('dj-')) {
-    const d = djs.find(x => 'dj-' + slug(x.name) === hash);
-    html = d ? djBlock(d.name, d.sets, false) : '<p class="empty">DJ not found.</p>';
-  } else {
-    // Drawing the same page again (a set was removed, say) leaves the sections as they were
-    const before = drawn === hash + '|' + q ? nested : new Map();
-    const wasOpen = new Set([...document.querySelectorAll('#main .djn[open]')].map(el => el.dataset.dj));
-    nested = new Map();
-    const hits = new Map(letters.map(l => [l, groups.get(l).map(d => matching(d, q)).filter(d => d.list.length)]));
-    const all = [...hits.values()].flat(), named = all.filter(d => d.hitName).length;
-    const open = d => !!q && (all.length <= 8 || (d.hitName && named <= 8)); // a broad search lists the DJs, closed
-    const shown = letters.map(l => {
-      const inner = hits.get(l).map(d => djNested(d.name, d.list, before.has(slug(d.name)) ? wasOpen.has(slug(d.name)) : open(d))).join('');
-      if (!inner) return '';
-      return `<details class="letter" id="${letterId(l)}" open>
-        <summary><span>${l}</span><small>${hits.get(l).length} DJ${hits.get(l).length > 1 ? 's' : ''}</small></summary>
-        ${inner}
-      </details>`;
-    }).join('');
-    html = shown ? `<div class="tools"><button type="button" class="ghost" id="expAll">Expand all</button><button type="button" class="ghost" id="colAll">Collapse all</button></div>${shown}`
-                 : '<p class="empty">There are no sets for that in the archive yet.</p>';
-    nothingHere = !shown;
-    if (q) html += '<section id="web" aria-label="Web results"></section>';
-  }
+  // Drawing the same list again (a set was removed, say) leaves the sections as they were
+  const before = drawn === q ? nested : new Map();
+  const wasOpen = new Set([...document.querySelectorAll('#main .djn[open]')].map(el => el.dataset.dj));
+  nested = new Map();
+  const hits = new Map(letters.map(l => [l, groups.get(l).map(d => matching(d, q)).filter(d => d.list.length)]));
+  const all = [...hits.values()].flat(), named = all.filter(d => d.hitName).length;
+  const open = d => !!q && (all.length <= 8 || (d.hitName && named <= 8)); // a broad search lists the DJs, closed
+  const shown = letters.map(l => {
+    const inner = hits.get(l).map(d => djNested(d.name, d.list, before.has(slug(d.name)) ? wasOpen.has(slug(d.name)) : open(d))).join('');
+    if (!inner) return '';
+    return `<details class="letter" id="${letterId(l)}" open>
+      <summary><span>${l}</span><small>${hits.get(l).length} DJ${hits.get(l).length > 1 ? 's' : ''}</small></summary>
+      ${inner}
+    </details>`;
+  }).join('');
+  let html = shown ? `<div class="tools"><button type="button" class="ghost" id="expAll">Expand all</button><button type="button" class="ghost" id="colAll">Collapse all</button></div>${shown}`
+               : '<p class="empty">There are no sets for that in the archive yet.</p>';
+  if (q) html += '<section id="web" aria-label="Web results"></section>';
   $('#main').innerHTML = html;
-  drawn = hash + '|' + q;
-  if (q) window.WebSearch?.show($('#q').value.trim(), nothingHere);
-  if (!q && hash.startsWith('letter-')) document.getElementById(hash)?.scrollIntoView();
+  drawn = q;
+  if (q) window.WebSearch?.show($('#q').value.trim(), !shown);
   showStats(sets, djs);
+}
+
+// Links to a letter (#letter-a) or a DJ (#dj-name) open that section and go to it
+const hash = () => { const h = location.hash.slice(1); try { return decodeURIComponent(h); } catch { return h; } }; // a garbled link still shows the site
+function markLetter() {
+  for (const a of document.querySelectorAll('#letters a')) a.classList.toggle('on', a.getAttribute('href').slice(1) === hash());
+}
+function goToHash() {
+  markLetter();
+  const el = /^(letter|dj)-/.test(hash()) && document.getElementById(hash());
+  if (!el) return;
+  for (let d = el; d; d = d.parentElement.closest('details')) d.open = true;
+  const body = el.querySelector(':scope > .body'), n = nested.get(el.dataset.dj);
+  if (body && n && !body.firstChild) body.innerHTML = djBody(n.name, n.sets);
+  el.scrollIntoView();
 }
 
 // ---------- events ----------
@@ -326,18 +309,14 @@ function pauseYouTube() {
 
 let qTimer;
 $('#q').addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(render, 120); });
-// Following a DJ link from search results leaves the search
+// The site's name goes to the top, a DJ's name to that DJ's section. Both leave a search.
 document.addEventListener('click', e => {
-  if (!e.target.closest('a[href^="#dj-"], a.brand') || !$('#q').value) return;
-  $('#q').value = '';
-  if (e.target.closest('a').hash === location.hash) render();
+  const a = e.target.closest('a[href^="#"]');
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (!a.closest('#letters') && $('#q').value) { clearTimeout(qTimer); $('#q').value = ''; render(); }
+  if (a.hash === location.hash) { e.preventDefault(); a.hash ? goToHash() : scrollTo(0, 0); }
 });
-window.addEventListener('hashchange', () => {
-  const h = location.hash.slice(1);
-  if (h.startsWith('letter-') && document.getElementById(h)) { document.getElementById(h).open = true; document.getElementById(h).scrollIntoView(); return; }
-  render();
-  if (!h.startsWith('letter-')) window.scrollTo(0, 0);
-});
+window.addEventListener('hashchange', () => location.hash ? goToHash() : (markLetter(), scrollTo(0, 0)));
 
 const dlg = $('#addDlg');
 $('#addBtn').addEventListener('click', () => { $('#addForm').reset(); $('#fSrc').textContent = ''; dlg.showModal(); $('#fUrl').focus(); });
@@ -379,5 +358,6 @@ const isDJ = name => SETS_CACHE.some(s => s.djs.some(d => norm(d) === norm(name)
 window.DJApp = { detect, esc, SOURCES, render, addSets, removeSets, isDJ, knows, showFound, slug, norm, ALSO }; // used by room.js and web.js
 
 render();
+goToHash();
 refreshYouTube();
 }
